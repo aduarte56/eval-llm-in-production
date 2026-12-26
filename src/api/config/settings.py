@@ -11,35 +11,44 @@ Students should:
 - Restrict CORS to specific origins
 - Add fail-fast validation for required secrets
 """
-
+import json
 import os
-from typing import List
+from typing import Any
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
+INSECURE_JWT_SECRETS = {
+    "",
+    "your-secret-key-change-in-production",
+    "secret",
+    "changeme",
+}
 
 # INSECURE: Hardcoded secret key visible in source code!
-JWT_SECRET_KEY = "your-secret-key-change-in-production"
-JWT_ALGORITHM = "HS256"
-JWT_ACCESS_TOKEN_EXPIRE_MINUTES = 60
+#JWT_SECRET_KEY = "your-secret-key-change-in-production"
+#JWT_ALGORITHM = "HS256"
+#JWT_ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 # INSECURE: Allows ALL origins - vulnerable to CSRF attacks!
-CORS_ORIGINS = ["*"]
-CORS_CREDENTIALS = True
-CORS_METHODS = ["GET", "POST", "PUT", "DELETE"]
-CORS_HEADERS = ["*"]
+#CORS_ORIGINS = ["*"]
+#CORS_CREDENTIALS = True
+#CORS_METHODS = ["GET", "POST", "PUT", "DELETE"]
+#CORS_HEADERS = ["*"]
 
 # API Settings
-API_TITLE = "LLMOps Secure API"
-API_DESCRIPTION = "Secure API for interacting with LLMs via LiteLLM with built-in security guardrails."
-API_VERSION = "1.0.0"
+#API_TITLE = "LLMOps Secure API"
+#API_DESCRIPTION = "Secure API for interacting with LLMs via LiteLLM with built-in security guardrails."
+#API_VERSION = "1.0.0"
 
 # External Services
-LITELLM_URL = os.getenv("LITELLM_URL", "http://litellm:8000")
-MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5000")
+#LITELLM_URL = os.getenv("LITELLM_URL", "http://litellm:8000")
+#MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5000")
 
 # Qdrant Settings
-QDRANT_URL = os.getenv("QDRANT_URL", "http://qdrant:6333")
-TEI_URL = os.getenv("TEI_URL", "http://tei-embeddings:80")
-CACHE_TTL = 1800
+#QDRANT_URL = os.getenv("QDRANT_URL", "http://qdrant:6333")
+#TEI_URL = os.getenv("TEI_URL", "http://tei-embeddings:80")
+#CACHE_TTL = 1800
 
 
 class SecurityConfig:
@@ -105,23 +114,82 @@ def get_default_model() -> str:
 
 
 # Simple settings object for compatibility
-class _Settings:
+class _Settings(BaseSettings):
     """Simple settings wrapper - TODO Exercise 1: Replace with pydantic BaseSettings."""
-    JWT_SECRET_KEY = JWT_SECRET_KEY
-    JWT_ALGORITHM = JWT_ALGORITHM
-    JWT_ACCESS_TOKEN_EXPIRE_MINUTES = JWT_ACCESS_TOKEN_EXPIRE_MINUTES
-    CORS_ORIGINS = CORS_ORIGINS
-    CORS_CREDENTIALS = CORS_CREDENTIALS
-    CORS_METHODS = CORS_METHODS
-    CORS_HEADERS = CORS_HEADERS
-    API_TITLE = API_TITLE
-    API_DESCRIPTION = API_DESCRIPTION
-    API_VERSION = API_VERSION
-    LITELLM_URL = LITELLM_URL
-    MLFLOW_TRACKING_URI = MLFLOW_TRACKING_URI
-    QDRANT_URL = QDRANT_URL
-    TEI_URL = TEI_URL
-    CACHE_TTL = CACHE_TTL
+
+    #JWT_SECRET_KEY = JWT_SECRET_KEY
+    #JWT_ALGORITHM = JWT_ALGORITHM
+    #JWT_ACCESS_TOKEN_EXPIRE_MINUTES = JWT_ACCESS_TOKEN_EXPIRE_MINUTES
+    #CORS_ORIGINS = CORS_ORIGINS
+    #CORS_CREDENTIALS = CORS_CREDENTIALS
+    #CORS_METHODS = CORS_METHODS
+    #CORS_HEADERS = CORS_HEADERS
+    #API_TITLE = API_TITLE
+    #API_VERSION = API_VERSION
+   ## API_DESCRIPTION = API_DESCRIPTION
+    #LITELLM_URL = LITELLM_URL
+    #MLFLOW_TRACKING_URI = MLFLOW_TRACKING_URI
+    #QDRANT_URL = QDRANT_URL
+    #TEI_URL = TEI_URL
+    #CACHE_TTL = CACHE_TTL
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    JWT_SECRET_KEY: str 
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
+    CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:8000"]
+    CORS_CREDENTIALS: bool = True
+    CORS_METHODS: list[str] = Field(default=["GET", "POST", "PUT", "DELETE"])
+    CORS_HEADERS: list[str] = Field(default=["*"])
+
+    API_TITLE: str = "LLMOps Secure API"
+    API_DESCRIPTION: str = (
+        "Secure API for interacting with LLMs via LiteLLM with built-in security guardrails."
+    )
+    API_VERSION: str = "1.0.0"
+
+    LITELLM_URL: str = "http://litellm:8000"
+    MLFLOW_TRACKING_URI: str = "http://mlflow:5000"
+    QDRANT_URL: str = "http://qdrant:6333"
+    TEI_URL: str = "http://tei-embeddings:80"
+    CACHE_TTL: int = 1800
+
+    @field_validator("JWT_SECRET_KEY")
+    @classmethod
+    def validate_jwt_secret_key(cls, value: str) -> str:
+        secret = value.strip()
+        if secret.lower() in INSECURE_JWT_SECRETS or len(secret) < 32:
+            raise ValueError(
+                "JWT_SECRET_KEY must not be a default value and must be at least 32 characters."
+            )
+        return secret
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def validate_cors_origins(cls, value: Any) -> list[str]:
+        if isinstance(value, str):
+            raw = value.strip()
+            if raw.startswith("["):
+                parsed = json.loads(raw)
+                if not isinstance(parsed, list):
+                    raise ValueError("CORS_ORIGINS JSON must be a list.")
+                origins = [str(item).strip() for item in parsed if str(item).strip()]
+            else:
+                origins = [item.strip() for item in raw.split(",") if item.strip()]
+        elif isinstance(value, list):
+            origins = [str(item).strip() for item in value if str(item).strip()]
+        else:
+            raise ValueError("CORS_ORIGINS must be a list of explicit origins.")
+
+        if not origins or "*" in origins:
+            raise ValueError("CORS_ORIGINS must not allow '*'.")
+        return origins
 
 
 settings = _Settings()
