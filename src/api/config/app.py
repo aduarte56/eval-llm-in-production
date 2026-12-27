@@ -14,6 +14,10 @@ from utils.exceptions import validation_exception_handler
 from config.lifespan import lifespan
 from config.settings import settings
 
+#Connect to request_Id
+from src.api.middleware.request_id import request_id_middleware
+app.middleware("http")(request_id_middleware)
+
 
 def create_app() -> FastAPI:
     """Create and configure FastAPI application."""

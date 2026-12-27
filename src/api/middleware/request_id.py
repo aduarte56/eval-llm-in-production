@@ -11,10 +11,28 @@ See docs/EXAM.md, Exercise 3.
 from contextvars import ContextVar
 
 from fastapi import Request
+import uuid
+
+
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 
 async def request_id_middleware(request: Request, call_next):
     # TODO Exercise 3: set request_id_var, call the next handler, add the X-Request-ID header
-    return await call_next(request)
+    #return await call_next(request)
+    #Generate an ID (or reuse the incoming X-Request-ID header).
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+
+    # Store the ID in a contextvars.ContextVar so that log records can read it.
+    token = request_id_var.set(request_id)
+
+    try:
+        response = await call_next(request)
+
+        #  Return the ID in the X-Request-ID response header.
+        response.headers["X-Request-ID"] = request_id
+        return response
+    finally:
+        # Restore the previous context, including when an exception occurs.
+        request_id_var.reset(token)
