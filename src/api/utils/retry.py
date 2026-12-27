@@ -8,6 +8,7 @@ See docs/EXAM.md, Exercise 2.
 """
 
 import logging
+import random
 
 logger = logging.getLogger(__name__)
 

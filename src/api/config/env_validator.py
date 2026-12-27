@@ -8,6 +8,7 @@ fewer than 32 characters). See docs/EXAM.md, Exercise 1.
 """
 
 import logging
+import os
 
 # config.settings import JWT_SECRET_KEY
 
@@ -27,10 +28,14 @@ def validate_environment_on_startup(jwt_secret_key: str | None) -> None:
       #      "JWT_SECRET_KEY is using an insecure placeholder value. "
        #     "Exercise 1 expects students to replace this with proper validation."
         #)
-
+    #If the secret is not valid, get it from the .env
     secret = jwt_secret_key if jwt_secret_key is not None else os.getenv("JWT_SECRET_KEY")
-    validate_jwt_secret(secret)
+   
+   #Validate that it has the right length
+    if len(secret) < 16:
+        raise ValueError("JWT_SECRET_KEY must be set and at least 16 characters long")
 
+    #validate that cors_origins is not wildard
     raw_cors = os.getenv("CORS_ORIGINS", "")
     if "*" in raw_cors:
         raise ValueError("CORS_ORIGINS must not contain wildcard '*'.")
