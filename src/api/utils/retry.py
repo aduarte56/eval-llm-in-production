@@ -14,14 +14,50 @@ logger = logging.getLogger(__name__)
 MAX_RETRIES = 3
 BASE_DELAY_SECONDS = 1.0
 
+RETRY_STATUS_CODES = {429, 500, 502, 503, 504}
+NO_RETRY_STATUS_CODES = {400, 401, 403, 404, 422}
 
 def calculate_backoff_delay(attempt: int) -> float:
     """Return the delay before the next attempt (attempt starts at 0)."""
     # TODO Exercise 2: exponential backoff with jitter
-    raise NotImplementedError
+    #raise NotImplementedError
+    delay = BASE_DELAY_SECONDS * (2 ** attempt)
+    jitter = random.uniform(0.01, 0.1)
+    return delay + jitter
 
 
 async def call_with_retry(func, *args, **kwargs):
     """Call func, retrying transient errors with exponential backoff."""
     # TODO Exercise 2: loop over the attempts, catch transient errors, log, sleep, retry
-    raise NotImplementedError
+    #raise NotImplementedError
+    total_attempts = MAX_RETRIES + 1
+
+    for attempt in range(total_attempts):
+        try:
+            return func(*args, **kwargs)
+
+        except Exception as err:
+            code = getattr(err, "status_code", None)
+
+            can_retry = code in RETRY_STATUS_CODES or (
+                code not in NO_RETRY_STATUS_CODES
+                and any(
+                    keyword in type(err).__name__.lower()
+                    for keyword in ("connect", "timeout", "rate")
+                )
+            )
+
+            if not can_retry or attempt == MAX_RETRIES:
+                raise
+
+            delay = calculate_backoff_delay(attempt)
+
+            logger.warning(
+                "Attempt %d/%d failed: %s. Retrying in %.1fs",
+                attempt + 1,
+                total_attempts,
+                type(err).__name__,
+                delay,
+            )
+
+            await asyncio.sleep(delay)
