@@ -12,6 +12,9 @@ from contextvars import ContextVar
 
 from fastapi import Request
 import uuid
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -22,7 +25,8 @@ async def request_id_middleware(request: Request, call_next):
     # TODO Exercise 3: set request_id_var, call the next handler, add the X-Request-ID header
     #return await call_next(request)
     #Generate an ID (or reuse the incoming X-Request-ID header).
-    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    incoming_id = (request.headers.get("X-Request-ID") or "").strip()
+    request_id = incoming_id or str(uuid.uuid4())
 
     # Store the ID in a contextvars.ContextVar so that log records can read it.
     token = request_id_var.set(request_id)
@@ -32,6 +36,12 @@ async def request_id_middleware(request: Request, call_next):
 
         #  Return the ID in the X-Request-ID response header.
         response.headers["X-Request-ID"] = request_id
+        logger.info(
+            "%s %s -> %s",
+            request.method,
+            request.url.path,
+            response.status_code,
+        )
         return response
     finally:
         # Restore the previous context, including when an exception occurs.
