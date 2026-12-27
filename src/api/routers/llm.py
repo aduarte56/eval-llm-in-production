@@ -40,13 +40,13 @@ from datetime import datetime, timezone
 import httpx
 from utils.retry import call_with_retry
 
-logger = logging.getLogger(name)
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/llm", tags=["llm"])
 
 # TODO Exercise 5: No timeout configured! This can hang forever!
 client = openai.OpenAI(
     base_url=f"{settings.LITELLM_URL}/v1",
-    api_key="dummy-key"  # LiteLLM handles the real API keys
+    api_key="dummy-key",  # LiteLLM handles the real API keys
     timeout=httpx.Timeout(30.0, connect=5.0),
     max_retries=0,
 )
@@ -83,7 +83,7 @@ async def generate_secure_prompt(
 
         if request.response_format:
             litellm_params["response_format"] = request.response_format
-
+        #Added logger
         logger.debug("Making LiteLLM request with model: %s", request.model)
 
         # Create cache key from full prompt

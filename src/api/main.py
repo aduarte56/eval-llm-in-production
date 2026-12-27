@@ -7,8 +7,9 @@ setup_logging()
 
 # Validate environment before anything else
 from config.env_validator import validate_environment_on_startup
-
-validate_environment_on_startup()
+import os
+#Added the JWT_secret_key
+validate_environment_on_startup(os.getenv("JWT_SECRET_KEY", ""))
 
 from config.app import create_app
 

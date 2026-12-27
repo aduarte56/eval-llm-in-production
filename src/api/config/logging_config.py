@@ -12,14 +12,14 @@ import json
 from datetime import datetime, timezone
 
 #importing the request ID
-from src.api.middleware.request_id import request_id_var
+from middleware.request_id import request_id_var
 
 #Setting the format of each JSON line.
 class JSONFormatting(logging.Formatter):
-"""Format log messages as JSON lines with timestamp, level, message and request_id."""
+    """Format log messages as JSON lines with timestamp, level, message and request_id."""
 
-    def format(self, record)
-    """Configures the format of the logs"""
+    def format(self, record):
+        """Configures the format of the logs"""
         log_line = {
             "timestamp": datetime.fromtimestamp(
                 record.created, tz=timezone.utc
@@ -43,7 +43,7 @@ def setup_logging() -> None:
 
     logging.basicConfig(
         level=level,
-        handlers=[json_formatting]
+        handlers=[json_formatting],
         #format="%(asctime)s %(levelname)s %(name)s %(message)s",
         force=True,
     )
