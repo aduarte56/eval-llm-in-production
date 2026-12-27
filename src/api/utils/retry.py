@@ -40,6 +40,7 @@ async def call_with_retry(func, *args, **kwargs):
         except Exception as err:
             code = getattr(err, "status_code", None)
 
+            #validates whether it makes sense to retry or not
             can_retry = code in RETRY_STATUS_CODES or (
                 code not in NO_RETRY_STATUS_CODES
                 and any(
@@ -48,6 +49,7 @@ async def call_with_retry(func, *args, **kwargs):
                 )
             )
 
+            #raises exception if it is not possible to retry
             if not can_retry or attempt == MAX_RETRIES:
                 raise
 

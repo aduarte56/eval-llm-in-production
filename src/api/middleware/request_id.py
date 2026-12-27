@@ -36,6 +36,7 @@ async def request_id_middleware(request: Request, call_next):
 
         #  Return the ID in the X-Request-ID response header.
         response.headers["X-Request-ID"] = request_id
+        #Emits a log so that the request_vars correlates with the header.
         logger.info(
             "%s %s -> %s",
             request.method,

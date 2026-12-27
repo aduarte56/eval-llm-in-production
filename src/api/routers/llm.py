@@ -98,6 +98,7 @@ async def generate_secure_prompt(
         )
 
         if cached_response:
+            #changed the print for a logger object
             logger.info("Exact cache hit")
             response_text = cached_response["response"]
             prompt_tokens = cached_response["prompt_tokens"]
@@ -107,9 +108,10 @@ async def generate_secure_prompt(
             guardrails_triggered = cached_response.get("guardrails_triggered", [])
         else:
             #response = client.chat.completions.create(**litellm_params)
-            #New incident_id
+            #New incident_id for the lofs
             incident_id = str(uuid.uuid4())
             try:
+                #implements the call with retry method to fulfill exercise 2
                 response = await call_with_retry(
                     client.chat.completions.create,
                     **litellm_params,
@@ -126,7 +128,7 @@ async def generate_secure_prompt(
                 else:
                     status_code = status.HTTP_502_BAD_GATEWAY
 
-                # 🟢 NEW: structured error with incident ID and timestamp
+                #formats the error message
                 payload = {
                     "error_type": type(err).__name__,
                     "message": str(err),
@@ -151,6 +153,7 @@ async def generate_secure_prompt(
                 actual_model = response.model if hasattr(response, "model") else request.model
                 cost = completion_cost(completion_response=response, model=actual_model)
             except Exception as e:
+                #changed the print message
                 logger.warning("Could not calculate cost: %s", e)
                 cost = (prompt_tokens * 0.00001) + (completion_tokens * 0.00002)
 
@@ -201,6 +204,7 @@ async def generate_secure_prompt(
         raise
 
     except Exception as e:
+        #Added ids and timestamps for unexpected errors
         incident_id = str(uuid.uuid4())
         payload = {
             "error_type": type(e).__name__,
