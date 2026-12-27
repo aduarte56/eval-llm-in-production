@@ -34,12 +34,21 @@ from services.security_service import security_metrics
 from config.settings import settings
 from cache.exact_cache import ExactCache
 
+import logging
+import uuid
+from datetime import datetime, timezone
+import httpx
+from utils.retry import call_with_retry
+
+logger = logging.getLogger(name)
 router = APIRouter(prefix="/llm", tags=["llm"])
 
 # TODO Exercise 5: No timeout configured! This can hang forever!
 client = openai.OpenAI(
     base_url=f"{settings.LITELLM_URL}/v1",
     api_key="dummy-key"  # LiteLLM handles the real API keys
+    timeout=httpx.Timeout(30.0, connect=5.0),
+    max_retries=0,
 )
 
 # Initialize exact cache
@@ -75,7 +84,7 @@ async def generate_secure_prompt(
         if request.response_format:
             litellm_params["response_format"] = request.response_format
 
-        print(f"DEBUG: Making LiteLLM request with model: {request.model}")
+        logger.debug("Making LiteLLM request with model: %s", request.model)
 
         # Create cache key from full prompt
         full_prompt = "\n".join([msg["content"] for msg in messages])
@@ -89,7 +98,7 @@ async def generate_secure_prompt(
         )
 
         if cached_response:
-            print("Exact cache hit")
+            logger.info("Exact cache hit")
             response_text = cached_response["response"]
             prompt_tokens = cached_response["prompt_tokens"]
             completion_tokens = cached_response["completion_tokens"]
@@ -97,7 +106,41 @@ async def generate_secure_prompt(
             cost = cached_response["cost"]
             guardrails_triggered = cached_response.get("guardrails_triggered", [])
         else:
-            response = client.chat.completions.create(**litellm_params)
+            #response = client.chat.completions.create(**litellm_params)
+            #New incident_id
+            incident_id = str(uuid.uuid4())
+            try:
+                response = await call_with_retry(
+                    client.chat.completions.create,
+                    **litellm_params,
+                )
+            except Exception as err:
+                code = getattr(err, "status_code", None)
+
+                if code == 429:
+                    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+                elif code in (400, 404):
+                    status_code = code
+                elif "timeout" in type(err).__name__.lower():
+                    status_code = status.HTTP_504_GATEWAY_TIMEOUT
+                else:
+                    status_code = status.HTTP_502_BAD_GATEWAY
+
+                # 🟢 NEW: structured error with incident ID and timestamp
+                payload = {
+                    "error_type": type(err).__name__,
+                    "message": str(err),
+                    "incident_id": incident_id,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+
+                logger.error(
+                    "[%s] %s: %s",
+                    incident_id,
+                    payload["error_type"],
+                    err,
+                )
+                raise HTTPException(status_code=status_code, detail=payload)
 
             response_text = response.choices[0].message.content
             prompt_tokens = response.usage.prompt_tokens
@@ -108,7 +151,7 @@ async def generate_secure_prompt(
                 actual_model = response.model if hasattr(response, "model") else request.model
                 cost = completion_cost(completion_response=response, model=actual_model)
             except Exception as e:
-                print(f"Warning: Could not calculate cost: {e}")
+                logger.warning("Could not calculate cost: %s", e)
                 cost = (prompt_tokens * 0.00001) + (completion_tokens * 0.00002)
 
             guardrails_triggered = []
@@ -141,7 +184,7 @@ async def generate_secure_prompt(
             )
         except Exception as e:
             # TODO Exercise 2: Silent failure - no fallback logging!
-            print(f"Warning: Could not trace LLM request: {e}")
+            logger.warning("Could not trace LLM request: %s", e)
 
         return SecurePromptResponse(
             response=response_text,
@@ -154,11 +197,24 @@ async def generate_secure_prompt(
             guardrails_triggered=guardrails_triggered,
         )
 
+    except HTTPException:
+        raise
+
     except Exception as e:
-        print(f"Error generating response: {e}")
+        incident_id = str(uuid.uuid4())
+        payload = {
+            "error_type": type(e).__name__,
+            "message": str(e),
+            "incident_id": incident_id,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+        logger.error("[%s] Error generating response: %s", incident_id, e)
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to generate response"
+            detail=payload
+
         )
 
 
