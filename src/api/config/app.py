@@ -15,8 +15,8 @@ from config.lifespan import lifespan
 from config.settings import settings
 
 #Connect to request_Id
-#from middleware.request_id import request_id_middleware
-#app.middleware("http")(request_id_middleware)
+from middleware.request_id import request_id_middleware
+
 
 
 def create_app() -> FastAPI:
@@ -56,6 +56,9 @@ def create_app() -> FastAPI:
 
     # Add exception handlers
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+
+    # Add request ID middleware (outermost HTTP middleware)
+    app.middleware("http")(request_id_middleware)
 
     # Add root endpoint for Swagger access
     from datetime import datetime
