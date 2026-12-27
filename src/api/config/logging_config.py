@@ -39,12 +39,12 @@ def setup_logging() -> None:
     level = getattr(logging, level_name, logging.INFO)
 
     json_formatting = logging.StreamHandler()
-    json_formatting.setFormatter(JSONFormatter())
+    json_formatting.setFormatter(JSONFormatting())
 
     logging.basicConfig(
         level=level,
         handlers=[json_formatting]
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        #format="%(asctime)s %(levelname)s %(name)s %(message)s",
         force=True,
     )
 
