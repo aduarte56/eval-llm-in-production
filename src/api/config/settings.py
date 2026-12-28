@@ -138,7 +138,7 @@ class _Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
-
+    #Non default secrets.
     JWT_SECRET_KEY: str 
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
@@ -177,16 +177,19 @@ class _Settings(BaseSettings):
             raw = value.strip()
             if raw.startswith("["):
                 parsed = json.loads(raw)
+                #In case it is a JSON file
                 if not isinstance(parsed, list):
                     raise ValueError("CORS_ORIGINS JSON must be a list.")
                 origins = [str(item).strip() for item in parsed if str(item).strip()]
             else:
                 origins = [item.strip() for item in raw.split(",") if item.strip()]
+        
         elif isinstance(value, list):
             origins = [str(item).strip() for item in value if str(item).strip()]
         else:
             raise ValueError("CORS_ORIGINS must be a list of explicit origins.")
 
+        #Blocks wildcards
         if not origins or "*" in origins:
             raise ValueError("CORS_ORIGINS must not allow '*'.")
         return origins
