@@ -26,6 +26,7 @@ The following document describes my solution for every question of the exam.
 - **Solution:**
   - Updated the `src/api/utils/retry.py`, checking the status codes for which there can be a retry and those that not : 400's. It logs `Attempt %d/%d failed: %s. Retrying in %.1fs`, as required. 
   - Updated `src/api/routers/llm.py` to use the`call_with_retry` function with `incident_id`, error mapping and structured log format (`error_type`, `message`, `incident_id`, `timestamp`).
+  - Added `jq` to the container image (`Dockerfile`). So that exercise 2 and 3 can run. 
   - Checklist:
     - [x] Typed error handling 
     - [x] Structured error responses with error type, message, `incident_id`, and `timestamp`
