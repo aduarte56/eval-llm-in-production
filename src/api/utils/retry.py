@@ -9,6 +9,7 @@ See docs/EXAM.md, Exercise 2.
 
 import logging
 import random
+import asyncio
 
 logger = logging.getLogger(__name__)
 

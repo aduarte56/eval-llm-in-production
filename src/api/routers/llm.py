@@ -123,7 +123,7 @@ async def generate_secure_prompt(
                     status_code = status.HTTP_429_TOO_MANY_REQUESTS
                 elif code in (400, 404):
                     status_code = code
-                elif "timeout" in type(err).__name__.lower():
+                elif code == 504 or "timeout" in type(err).__name__.lower():
                     status_code = status.HTTP_504_GATEWAY_TIMEOUT
                 else:
                     status_code = status.HTTP_502_BAD_GATEWAY
